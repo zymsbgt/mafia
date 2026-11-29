@@ -31,8 +31,6 @@ const env = {
   AI_BASE_URL: process.env.AI_BASE_URL || 'http://127.0.0.1:8787/v1', AI_API_KEY: process.env.AI_API_KEY || '',
   // Near AI models (provider "nearai") need these set in the shell; otherwise their calls fail with "not configured".
   NEARAI_BASE_URL: process.env.NEARAI_BASE_URL || '', NEARAI_API_KEY: process.env.NEARAI_API_KEY || '',
-  // Same for Jev (provider "jev").
-  JEV_BASE_URL: process.env.JEV_BASE_URL || '', JEV_API_KEY: process.env.JEV_API_KEY || '',
 };
 
 const names = ['Rosa', 'Theo', 'Mei', 'Kai', 'Lena', 'Omar', 'Iris'];

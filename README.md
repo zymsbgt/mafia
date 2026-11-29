@@ -61,22 +61,17 @@ The game calls the bridge's OpenAI-compatible `POST {AI_BASE_URL}/chat/completio
 - **Models.** `src/models.js` lists the bridge's model ids (from `GET /v1/models`). Models that were slow in testing (15s+ per reply) are unticked by default.
 - **Monthly cap.** A game makes roughly 80-150 calls (more with more players or discussion rounds). Each room has a call cap (host page, default 250); the host page shows the count and errors live.
 
-## Other providers (Near AI, Jev)
+## Other providers (Near AI)
 
 Models can come from other OpenAI-compatible providers, each with its own queue, so their requests never wait behind the CirclesAI bridge. Each provider is a line in `PROVIDERS` in `src/ai.js` (which env vars hold its base URL, key and concurrency); its models set `provider` in `src/models.js`.
 
 ### Near AI
 
-
 - Set `NEARAI_BASE_URL` in `wrangler.toml` (its OpenAI-compatible base URL) and `NEARAI_API_KEY` in `.dev.vars` / as a secret. While the URL is empty, Near AI models are hidden and never dealt.
 - `NEARAI_MAX_CONCURRENCY` (default 1): raise it once you know your plan's limits.
 - In `src/models.js`, the `glm53flash` entry has a placeholder model id (`TODO-near-ai-model-id`) and `chance: 0.4`. A model with a `chance` is a sometimes-guest: each game it's rolled once, and on a hit exactly one bot of it joins. Change the number to set the odds.
-
-### Jev
-
-- Set `JEV_BASE_URL` in `wrangler.toml` (its OpenAI-compatible base URL, usually ending in `/v1`; the game calls `{JEV_BASE_URL}/chat/completions`) and `JEV_API_KEY` in `.dev.vars` / as a secret. While the URL is empty, the Jev bot is hidden and never dealt.
-- `JEV_MAX_CONCURRENCY` (default 1).
-- In `src/models.js`, the `jev` entry has a placeholder model id (`TODO-jev-model-id`). It's its own company and ticked by default, so it's dealt like any other company's first bot (in most games once the URL is set). Add a `chance` to make it a sometimes-guest instead.
+- The `jev` entry is on Near AI too, with a placeholder model id (`TODO-near-ai-jev-model-id`). It's its own company and ticked by default, so it's dealt like any other company's first bot (in most games once the URL is set). Add a `chance` to make it a sometimes-guest instead.
+- GLM and Jev share Near AI's queue: at concurrency 1, when both are in a game one waits while the other is thinking. Raising `NEARAI_MAX_CONCURRENCY` to 2 (if your plan allows it) removes that wait.
 
 ## AI agents in human seats
 

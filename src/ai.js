@@ -1,12 +1,11 @@
-// Talking to the model providers: the CirclesAI bridge, Near AI and Jev.
+// Talking to the model providers: the CirclesAI bridge and Near AI.
 //
 // Intended behavior:
 // - Each model in models.js has a `provider` (default "circles"). PROVIDERS says which env vars hold that provider's
 //   OpenAI-compatible base URL, optional API key and max concurrent requests. Calls go to
 //   POST {base URL}/chat/completions; a Bearer key is sent only if one is set (the local bridge doesn't need one).
 // - A provider is "ready" when its base URL is set (always, in mock mode). Models of a provider that isn't ready
-//   are hidden from the admin page and never dealt (e.g. Near AI until NEARAI_BASE_URL is configured, Jev until
-//   JEV_BASE_URL is).
+//   are hidden from the admin page and never dealt (e.g. Near AI until NEARAI_BASE_URL is configured).
 // - Every provider has its own queue per room (room.js limiterFor), so a Near AI request never waits behind the
 //   CirclesAI bridge and the other way round. Defaults: 1 request at a time for every provider.
 // - The bridge answers one request at a time and keeps working on a request even after we stop waiting for it.
@@ -24,7 +23,6 @@
 export const PROVIDERS = {
   circles: { name: 'CirclesAI', url: 'AI_BASE_URL', key: 'AI_API_KEY', concurrency: 'AI_MAX_CONCURRENCY' },
   nearai: { name: 'Near AI', url: 'NEARAI_BASE_URL', key: 'NEARAI_API_KEY', concurrency: 'NEARAI_MAX_CONCURRENCY' },
-  jev: { name: 'Jev', url: 'JEV_BASE_URL', key: 'JEV_API_KEY', concurrency: 'JEV_MAX_CONCURRENCY' },
 };
 export const providerOf = (model) => (model?.provider && PROVIDERS[model.provider] ? model.provider : 'circles');
 export function providerReady(env, provider) {

@@ -3,5 +3,3 @@ ADMIN_PASSWORD=change-me
 AI_API_KEY=
 # Optional: Near AI key, used once NEARAI_BASE_URL is set in wrangler.toml.
 NEARAI_API_KEY=
-# Optional: Jev key, used once JEV_BASE_URL is set in wrangler.toml.
-JEV_API_KEY=

@@ -11,8 +11,8 @@
 // - `company` groups models by who makes them. Bots are dealt so every ticked company gets a bot before any
 //   company gets a second one, and no model gets a second bot while another ticked model is unused (see dealModels
 //   in room.js).
-// - `provider` (default "circles") picks who serves the model: "circles" = the CirclesAI bridge, "nearai" = Near AI,
-//   "jev" = Jev's own API (see PROVIDERS in ai.js). Models of a provider that isn't configured are hidden and never dealt.
+// - `provider` (default "circles") picks who serves the model: "circles" = the CirclesAI bridge, "nearai" = Near AI
+//   (see PROVIDERS in ai.js). Models of a provider that isn't configured are hidden and never dealt.
 // - `chance` (optional, 0-1) makes a model a sometimes-guest: each game it's rolled once; on a hit exactly ONE bot
 //   of it joins (before the normal deal), on a miss none. Such models stay out of the company rotation, so they
 //   never appear twice. A bot kept from an earlier round stays.
@@ -45,9 +45,10 @@ export const MODELS = [
   { key: 'qwen35t',      label: 'Qwen 3.5 Plus Thinking',     model: 'qwen3.5-plus-thinking',      company: 'Alibaba',   extra: {}, enabledByDefault: false, replyMs: 60000 },
   // Near AI. Hidden until NEARAI_BASE_URL is set. TODO: put the real Near AI model id here, and the chance you want.
   { key: 'glm53flash',   label: 'GLM 5.3 Flash',              model: 'TODO-near-ai-model-id',      company: 'Zhipu', provider: 'nearai', chance: 0.4, extra: {}, enabledByDefault: true, replyMs: 10000 },
-  // Jev (its own API, added 2026-11-29). Hidden until JEV_BASE_URL is set. Its own company, so when ticked it's dealt
-  // like any other company's first bot. TODO: put Jev's real model id here, and set replyMs once it has played (10s is a guess).
-  { key: 'jev',          label: 'Jev',                        model: 'TODO-jev-model-id',          company: 'Jev',   provider: 'jev', extra: {}, enabledByDefault: true, replyMs: 10000 },
+  // Jev, also on Near AI (shares its queue with GLM). Hidden until NEARAI_BASE_URL is set. Its own company, so when ticked
+  // it's dealt like any other company's first bot. TODO: put Near AI's model id for Jev here, and set replyMs once it has
+  // played (10s is a guess).
+  { key: 'jev',          label: 'Jev',                        model: 'TODO-near-ai-jev-model-id',  company: 'Jev',   provider: 'nearai', extra: {}, enabledByDefault: true, replyMs: 10000 },
 ];
 
 // Always-seated groups: every game gets exactly one bot from each group (a random ticked model in it), before the

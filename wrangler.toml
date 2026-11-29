@@ -40,16 +40,11 @@ AI_BASE_URL = "http://127.0.0.1:8787/v1"
 # How many bot requests may run at the same time. The bridge answers one request at a time, so sending more
 # only makes them queue inside the bridge where we can't time them out.
 AI_MAX_CONCURRENCY = "1"
-# Near AI (second provider, e.g. the GLM bot). Empty = off: its models are hidden and never dealt.
+# Near AI (second provider: the GLM and Jev bots). Empty = off: its models are hidden and never dealt.
 # Set its OpenAI-compatible base URL here, and NEARAI_API_KEY as a secret (or in .dev.vars).
 NEARAI_BASE_URL = ""
 # How many Near AI requests may run at once. 1 until you know your Near AI plan's limits.
 NEARAI_MAX_CONCURRENCY = "1"
-# Jev (third provider, its own OpenAI-compatible API). Empty = off: the Jev bot is hidden and never dealt.
-# Set its base URL here (usually ending in /v1), and JEV_API_KEY as a secret (or in .dev.vars).
-JEV_BASE_URL = ""
-# How many Jev requests may run at once. 1 until you know its rate limits.
-JEV_MAX_CONCURRENCY = "1"
 # Set to "1" to replace every bot with a random fake player (for testing without spending calls).
 MOCK_AI = "0"
 
@@ -57,5 +52,4 @@ MOCK_AI = "0"
 #   ADMIN_PASSWORD - password for /admin.html
 #   AI_API_KEY     - optional; only if your bridge (or the tunnel in front of it) checks a Bearer key
 #   NEARAI_API_KEY - key for Near AI (when NEARAI_BASE_URL is set)
-#   JEV_API_KEY    - key for Jev (when JEV_BASE_URL is set)
 # For local dev put them in a .dev.vars file instead (see .dev.vars.example).
