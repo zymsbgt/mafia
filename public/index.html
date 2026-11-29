@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mafia</title>
+<style>
+  /* Player page. Phone-first: inputs are 16px (no iOS focus zoom), touch targets >= 44px,
+     no alert()/confirm() - everything is in-page. */
+  :root {
+    --bg: #12141c; --panel: #1b1e29; --panel2: #232736; --text: #e9eaf0; --dim: #9aa0b4;
+    --accent: #7aa2ff; --mafia: #e5534b; --gold: #e3b341; --good: #3fb950; --line: #2d3245;
+  }
+  body.day { --bg: #1d1a16; --panel: #27231d; --panel2: #322c24; --line: #3e372c; --accent: #f0a35e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; transition: background .6s; }
+  button { font: inherit; min-height: 44px; border: 0; border-radius: 12px; padding: 0 16px; background: var(--panel2); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); color: #111; font-weight: 600; }
+  button:disabled { opacity: .45; }
+  input, textarea { font-size: 16px; font-family: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; }
+  .hidden { display: none !important; }
+
+  /* join screen */
+  #join { max-width: 420px; margin: 0 auto; padding: 48px 20px; text-align: center; }
+  #join h1 { font-size: 34px; margin: 0 0 6px; }
+  #join p { color: var(--dim); margin: 0 0 28px; }
+  #codeInput { text-transform: uppercase; letter-spacing: 8px; text-align: center; font-size: 28px; font-weight: 700; margin-bottom: 12px; }
+  #joinBtn { width: 100%; }
+  .err { color: var(--mafia); min-height: 24px; margin-top: 12px; }
+
+  /* game screen: header / players / log / action bar */
+  #game { display: flex; flex-direction: column; height: 100%; height: 100dvh; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--line); }
+  #phaseLabel { font-weight: 700; font-size: 18px; }
+  #roomLabel { color: var(--dim); font-size: 13px; }
+  #roleChip { margin-left: auto; min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 14px; }
+  #players { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .pchip { font-size: 13px; padding: 4px 9px; border-radius: 14px; background: var(--panel2); border: 1px solid transparent; }
+  .pchip.dead { opacity: .45; text-decoration: line-through; }
+  .pchip.you { border-color: var(--accent); }
+  .pchip.talking { border-color: var(--gold); }
+  .pchip .tag { font-size: 11px; color: var(--dim); margin-left: 4px; }
+  .pchip .tag.mafia { color: var(--mafia); }
+  #log { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 12px; }
+  .e { margin: 6px 0; }
+  .e.sys { text-align: center; color: var(--dim); font-size: 14px; }
+  .e.death { text-align: center; color: #ff9a8f; font-size: 15px; font-weight: 600; }
+  .e.vote { color: var(--dim); font-size: 13px; padding-left: 8px; }
+  .e.round { text-align: center; color: var(--gold); font-weight: 600; margin: 14px 0 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .pron { background: var(--panel); border-radius: 14px; padding: 12px; margin: 12px auto; max-width: 420px; text-align: center; }
+  .pron .opts button.on { outline: 2px solid var(--accent); }
+  .e.private { background: rgba(227,179,65,.12); border-left: 3px solid var(--gold); padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+  .bubble { background: var(--panel); border-radius: 14px; padding: 7px 11px; display: inline-block; max-width: 92%; }
+  .bubble .who { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 1px; }
+  .e.mine .bubble { background: var(--panel2); }
+  .e.mafia .bubble { background: rgba(229,83,75,.14); border: 1px solid rgba(229,83,75,.35); }
+  .e.mafia .who { color: var(--mafia); }
+  #action { background: var(--panel); border-top: 1px solid var(--line); padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  #status { color: var(--dim); text-align: center; min-height: 24px; }
+  .prompt { font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .timer { color: var(--gold); font-variant-numeric: tabular-nums; }
+  .note { color: var(--dim); font-size: 14px; margin: 0 0 8px; }
+  #actNote { margin: 8px 0 0; min-height: 0; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .opts button.checked { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; color: var(--dim); cursor: default; }
+  .opts button.checked small { font-size: 12px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .row > * { flex: 1; }
+  textarea { resize: none; height: 64px; }
+
+  /* overlays */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  .card { background: var(--panel); border-radius: 18px; padding: 22px; max-width: 420px; width: 100%; max-height: 85vh; overflow-y: auto; }
+  .card h2 { margin: 0 0 8px; }
+  .card p { color: var(--dim); }
+  .card button { width: 100%; margin-top: 12px; }
+  #overBanner { text-align: center; padding: 12px; font-weight: 700; font-size: 18px; }
+</style>
+</head>
+<body>
+
+<section id="join">
+  <h1>🕵️ Mafia</h1>
+  <p>Find the Mafia before they find you. Enter the room code from your host.</p>
+  <input id="codeInput" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE">
+  <button id="joinBtn" class="primary">Join game</button>
+  <div class="err" id="joinErr"></div>
+</section>
+
+<section id="game" class="hidden">
+  <header>
+    <div>
+      <div id="phaseLabel">Lobby</div>
+      <div id="roomLabel"></div>
+    </div>
+    <button id="roleChip" class="hidden"></button>
+  </header>
+  <div id="players"></div>
+  <div id="overBanner" class="hidden"></div>
+  <div id="log"></div>
+  <div id="action"><div id="status">Connecting…</div></div>
+</section>
+
+<div id="roleOverlay" class="overlay hidden">
+  <div class="card">
+    <h2 id="roleTitle"></h2>
+    <p id="roleDesc"></p>
+    <p id="roleExtra"></p>
+    <button class="primary" id="roleOk">Got it</button>
+  </div>
+</div>
+
+<script>
+// Player client.
+// Intended behavior:
+// - Join with a 4-letter code. The server hands back a token that we keep in localStorage, so a refresh or
+//   dropped connection rejoins the same seat automatically.
+// - Everything shown comes from the server's per-player view; the client never knows other players' roles
+//   unless the server includes them. Nothing on this page mentions bots or tells anyone who is one; the server
+//   never sends that to players at all.
+// - The action bar shows exactly one thing: your speaking turn, your choice (night action / vote),
+//   or a status line about who/what the game is waiting on. A choice only shows as "locked in" after the server
+//   confirms it (its update drops the pending choice); if it doesn't within a few seconds, the buttons come back.
+//   A Doctor's list shows last night's pick greyed out in place ("protected last night"); a Sheriff's list shows
+//   players they already investigated greyed out in place, with their result. Neither can be picked. A Vigilante
+//   (games that have one) gets a shoot choice each night from Night 2 until the shot is used, with "Hold fire".
+//   A day-vote tie shows as "Day N tiebreak" (questions, then the tied players' last words) and "Day N final vote";
+//   the final vote is its own phase, so the first vote's "locked in" never carries over to it.
+// - When the host (or the room's debug setting) pauses the game, the status line says the game is paused. The server
+//   only sends that it is paused, never why.
+// - The role card pops up once per round when roles are dealt (and can be reopened by tapping the role chip).
+// - In the lobby, players can pick pronouns (if the room allows it); everyone's pronouns show on the name chips.
+// - Earlier rounds' public chat stays visible, with a divider per round.
+const ROLE = {
+  mafia:    { name: 'Mafia',    icon: '🔪', desc: 'Each night you and your team secretly vote on someone to kill (or no kill). Most votes wins; if two targets tie you talk it over and vote again. Not ready to decide? Vote Talk more for another chat round first. By day, blend in and don\'t get voted out.' },
+  doctor:   { name: 'Doctor',   icon: '🩺', desc: 'Each night, protect one player from being killed. Not the same player two nights in a row. You can protect yourself.' },
+  sheriff:  { name: 'Sheriff',  icon: '⭐', desc: 'Each night, investigate one player you haven\'t checked before to learn if they are Mafia. Only you see the result.' },
+  vigilante: { name: 'Vigilante', icon: '🔫', desc: 'You have one shot for the whole game. From Night 2 on, you can shoot one player at night, or hold fire and keep it. Your target dies unless the Doctor protected them, even if they\'re town, so be sure.' },
+  villager: { name: 'Villager', icon: '🏠', desc: 'No night power. Read people, argue your case and vote out the Mafia.' },
+};
+const ACTION_PROMPT = {
+  kill: 'Your kill vote', protect: 'Who do you protect tonight?',
+  investigate: 'Who do you investigate?', vote: 'Vote to eliminate',
+  shoot: 'Use your one shot tonight?',
+};
+const $ = (id) => document.getElementById(id);
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('mafia') || 'null'); } catch { return null; } },
+  set(v) { try { localStorage.setItem('mafia', JSON.stringify(v)); } catch {} },
+  clear() { try { localStorage.removeItem('mafia'); } catch {} },
+};
+
+let ws = null, code = null, token = null, view = null, clockOffset = 0;
+let joined = false, retry = 0, roleShown = false, lastLogId = 0, draft = '';
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws/${code}`);
+  // After a reconnect, rebuild the action bar from the server's view (it may still be waiting on a choice).
+  ws.onopen = () => { retry = 0; lastActionKey = null; ws.send(JSON.stringify({ type: 'join', token })); };
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'joined') {
+      joined = true; token = msg.token; store.set({ code, token });
+      $('join').classList.add('hidden'); $('game').classList.remove('hidden');
+    } else if (msg.type === 'state') {
+      view = msg.view; clockOffset = view.now - Date.now(); render();
+    } else if (msg.type === 'error') {
+      if (msg.code === 'started' || msg.code === 'full') { store.clear(); joined = false; showJoin(msg.message); ws.onclose = null; ws.close(); }
+      else $('status').textContent = msg.message;
+    }
+  };
+  ws.onclose = () => {
+    if (!joined) { showJoin('Room not found. Check the code with your host.'); return; }
+    $('status').textContent = 'Connection lost. Reconnecting…';
+    setTimeout(connect, Math.min(8000, 500 * 2 ** retry++));
+  };
+}
+
+function showJoin(err) {
+  $('game').classList.add('hidden'); $('join').classList.remove('hidden');
+  $('joinErr').textContent = err || '';
+  $('joinBtn').disabled = false;
+}
+
+function startJoin(c, t) {
+  code = c.toUpperCase(); token = t || null; joined = false;
+  $('joinErr').textContent = ''; $('joinBtn').disabled = true;
+  connect();
+}
+
+$('joinBtn').onclick = () => {
+  const c = $('codeInput').value.trim();
+  if (!/^[A-Za-z]{4}$/.test(c)) { $('joinErr').textContent = 'Room codes are 4 letters.'; return; }
+  const saved = store.get();
+  startJoin(c, saved && saved.code === c.toUpperCase() ? saved.token : null);
+};
+$('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
+
+const nameOf = (id, fallback) => (view.players.find((p) => p.id === id) || {}).name || fallback || '?';
+const PRONOUN_CHOICES = [['he', 'he/him'], ['she', 'she/her'], ['they', 'they/them'], ['', 'Prefer not to say']];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function render() {
+  const v = view, you = v.you;
+  document.body.classList.toggle('day', ['day', 'vote', 'tiebreak', 'revote'].includes(v.phase));
+  $('roomLabel').textContent = `Room ${v.code}`;
+  $('phaseLabel').textContent = v.phase === 'lobby' ? 'Lobby' : v.phase === 'over' ? 'Game over'
+    : v.phase === 'night' ? `🌙 Night ${v.day}` : v.phase === 'vote' ? `🗳️ Day ${v.day} vote` : v.phase === 'tiebreak' ? `⚖️ Day ${v.day} tiebreak` : v.phase === 'revote' ? `🗳️ Day ${v.day} final vote` : `☀️ Day ${v.day}`;
+
+  // role chip + role card, once per round
+  if (v.phase === 'lobby') { roleShown = false; $('roleChip').classList.add('hidden'); }
+  if (you && you.role) {
+    const r = ROLE[you.role];
+    $('roleChip').classList.remove('hidden');
+    $('roleChip').textContent = `${r.icon} ${you.name} · ${r.name}`;
+    $('roleChip').style.color = you.role === 'mafia' ? 'var(--mafia)' : '';
+    if (!roleShown) { roleShown = true; showRole(); }
+  }
+
+  // players
+  $('players').innerHTML = v.players.map((p) => {
+    const tags = [];
+    if (p.role && !p.you) tags.push(`<span class="tag ${p.role === 'mafia' ? 'mafia' : ''}">${ROLE[p.role].name}</span>`);
+    if (p.pronouns) tags.unshift(`<span class="tag">${esc(p.pronouns)}</span>`);
+    const talking = v.turn && v.turn.playerId === p.id;
+    return `<span class="pchip ${p.alive ? '' : 'dead'} ${p.you ? 'you' : ''} ${talking ? 'talking' : ''}">${esc(p.name)}${p.you ? ' (you)' : ''}${tags.join('')}</span>`;
+  }).join('');
+
+  // banner
+  const over = v.phase === 'over';
+  $('overBanner').classList.toggle('hidden', !over);
+  if (over) {
+    const w = v.winner === 'town' ? '🎉 Town wins!' : v.winner === 'mafia' ? '🔪 Mafia wins!' : 'Game ended';
+    $('overBanner').textContent = w;
+  }
+
+  renderLog();
+  renderAction();
+}
+
+function renderLog() {
+  const box = $('log');
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const you = view.you;
+  // Earlier rounds' public chat stays in the log (the server already filtered it), also while in the lobby.
+  let html = view.log.map((e) => {
+    if (e.kind === 'say' || e.kind === 'mafia') {
+      const mine = you && e.from === you.id;
+      return `<div class="e ${e.kind} ${mine ? 'mine' : ''}"><div class="bubble"><div class="who">${e.kind === 'mafia' ? '🔒 ' : ''}${esc(nameOf(e.from, e.name))}</div>${esc(e.text)}</div></div>`;
+    }
+    return `<div class="e ${e.kind}">${e.kind === 'private' ? '🤫 ' : ''}${esc(e.text)}</div>`;
+  }).join('');
+  if (view.phase === 'lobby') {
+    const l = view.lobby;
+    html += `<div class="e sys">You're in! ${l.joined} of ${l.seats} players here.${l.starting ? '<br>The game is about to start…' : ''}</div>`;
+    if (view.settings.pronouns && you && !l.starting) {
+      const mine = you.pronouns || '';
+      html += `<div class="pron"><div class="prompt" style="justify-content:center">Your pronouns</div><div class="opts">${PRONOUN_CHOICES.map(([k, label]) =>
+        `<button data-pron="${k}" class="${k === mine ? 'on' : ''}">${label}</button>`).join('')}</div></div>`;
+    }
+  }
+  box.innerHTML = html;
+  const newest = view.log.length ? view.log[view.log.length - 1].id : 0;
+  if (nearBottom || newest !== lastLogId) box.scrollTop = box.scrollHeight;
+  lastLogId = newest;
+}
+
+let timerHandle = null, lastActionKey = null;
+let sent = null, locked = null; // a choice sent but not yet confirmed / the confirmed one for this phase
+function renderAction() {
+  const box = $('action'), v = view, you = v.you;
+  const pend = you && you.pending;
+  // Only rebuild the action bar when what it should show changes. Rebuilding while someone is typing
+  // would drop focus and close the phone keyboard on every server update.
+  const key = pend ? `${pend.kind}|${pend.deadline}` : `s|${v.phase}|${v.turn && v.turn.playerId}|${you && you.alive}|${v.lobby.starting}|${!!v.paused}`;
+  if (key === lastActionKey) return;
+  lastActionKey = key;
+  clearInterval(timerHandle);
+  const ta = $('sayBox');
+  if (ta) draft = ta.value; // keep typed text across re-renders
+
+  if (pend && (pend.kind === 'speak' || pend.kind === 'mafia_chat')) {
+    box.innerHTML = `<div class="prompt"><span>${pend.kind === 'mafia_chat' ? '🔒 Message your Mafia team' : 'Your turn to speak'}</span><span class="timer" id="timer"></span></div>
+      <textarea id="sayBox" maxlength="300" placeholder="Say something…"></textarea>
+      <div class="row"><button id="passBtn">Pass</button><button class="primary" id="sendBtn">Send</button></div>`;
+    const t = $('sayBox'); t.value = draft;
+    $('sendBtn').onclick = () => { const text = t.value.trim(); if (!text) return; draft = ''; ws.send(JSON.stringify({ type: 'say', text })); };
+    $('passBtn').onclick = () => { draft = ''; ws.send(JSON.stringify({ type: 'pass' })); };
+    startTimer(pend.deadline);
+    return;
+  }
+  draft = '';
+  if (pend && pend.options) {
+    box.innerHTML = `<div class="prompt"><span>${ACTION_PROMPT[pend.kind]}</span><span class="timer" id="timer"></span></div>
+      ${pend.note ? `<div class="note">${esc(pend.note)}</div>` : ''}
+      <div class="opts">${pend.options.map((o) => o.checked
+        // A Sheriff's already-investigated player: shown in place, greyed out, with their result. Not clickable.
+        ? `<button class="checked" disabled aria-label="${esc(o.name)}, already investigated: ${esc(o.checked)}">${esc(o.name)}<small>checked · ${esc(o.checked)}</small></button>`
+        : o.lastNight
+        // A Doctor's pick from last night: shown in place, greyed out. Not clickable.
+        ? `<button class="checked" disabled aria-label="${esc(o.name)}, protected last night, can't protect again tonight">${esc(o.name)}<small>protected last night</small></button>`
+        : `<button data-id="${esc(o.id)}" class="${o.id === 'skip' || o.id === 'nokill' || o.id === 'talkmore' || o.id === 'hold' ? '' : 'primary'}">${esc(o.name)}</button>`).join('')}</div>
+      <div class="note" id="actNote"></div>`;
+    const btns = [...box.querySelectorAll('button[data-id]')];
+    btns.forEach((b) => { b.onclick = () => {
+      // Only say "locked in" once the server has taken it (its next update drops the pending choice).
+      if (!ws || ws.readyState !== WebSocket.OPEN) { $('actNote').textContent = 'Not connected right now. Reconnecting, tap again in a moment.'; return; }
+      ws.send(JSON.stringify({ type: 'act', target: b.dataset.id }));
+      sent = { name: b.textContent, phase: v.phase, day: v.day };
+      btns.forEach((x) => { x.disabled = true; });
+      $('actNote').textContent = `Sending ${b.textContent}…`;
+      setTimeout(() => {
+        if (lastActionKey !== key) return; // went through
+        sent = null; btns.forEach((x) => { x.disabled = false; });
+        $('actNote').textContent = "That didn't go through. Tap again.";
+      }, 4000);
+    }; });
+    startTimer(pend.deadline);
+    return;
+  }
+  if (sent && sent.phase === v.phase && sent.day === v.day) { locked = sent; }
+  sent = null;
+
+  let s = '';
+  if (v.phase === 'lobby') s = v.lobby.starting ? 'Starting… waiting for the last players to join.' : 'Waiting for the host to start the game…';
+  else if (v.phase === 'over') s = 'Thanks for playing! The host can start another round with the same players.';
+  else if (v.paused) s = '⏸️ The game is paused for a moment…';
+  else if (v.turn) s = `${esc(nameOf(v.turn.playerId))} is ${v.turn.kind === 'mafia_chat' ? 'messaging the Mafia' : 'typing'}…`;
+  else if (v.phase === 'night') s = '🌙 The night is quiet… waiting for night actions.';
+  else if (v.phase === 'vote' || v.phase === 'revote') s = 'Waiting for other players…';
+  else s = '…';
+  if (locked && locked.phase === v.phase && locked.day === v.day) s = `✅ Locked in: ${esc(locked.name)}. ${s}`;
+  if (you && !you.alive && v.phase !== 'over') s = `💀 You're dead, but you can keep watching. ${s}`;
+  box.innerHTML = `<div id="status">${s}</div>`;
+}
+
+// Pronoun picker (lobby). Buttons are rebuilt on every update, so listen on the log box.
+$('log').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-pron]');
+  if (b) ws.send(JSON.stringify({ type: 'pronouns', value: b.dataset.pron || null }));
+});
+
+function startTimer(deadline) {
+  const tick = () => {
+    const el = $('timer'); if (!el) return clearInterval(timerHandle);
+    const left = Math.max(0, Math.ceil((deadline - (Date.now() + clockOffset)) / 1000));
+    el.textContent = `${left}s`;
+  };
+  tick(); timerHandle = setInterval(tick, 500);
+}
+
+function showRole() {
+  const you = view.you, r = ROLE[you.role];
+  $('roleTitle').textContent = `${r.icon} You are the ${r.name}`;
+  $('roleDesc').textContent = r.desc;
+  const mates = view.players.filter((p) => p.role === 'mafia' && !p.you).map((p) => p.name);
+  $('roleExtra').textContent = you.role !== 'mafia' ? `Your name in this game is ${you.name}.`
+    : mates.length ? `Your name is ${you.name}. Your teammates: ${mates.join(', ')}.` : `Your name is ${you.name}. You're the only Mafia this game, so you pick the kill alone.`;
+  $('roleOverlay').classList.remove('hidden');
+}
+$('roleOk').onclick = () => $('roleOverlay').classList.add('hidden');
+$('roleChip').onclick = showRole;
+
+
+// Boot: ?room=ABCD prefills the code; a saved seat for that room reconnects automatically.
+(() => {
+  const qs = new URLSearchParams(location.search).get('room');
+  const saved = store.get();
+  if (qs) $('codeInput').value = qs.toUpperCase();
+  if (saved && (!qs || qs.toUpperCase() === saved.code)) { $('codeInput').value = saved.code; startJoin(saved.code, saved.token); }
+})();
+</script>
+</body>
+</html>

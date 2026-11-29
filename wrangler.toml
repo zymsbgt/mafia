@@ -1,0 +1,61 @@
+name = "ai-mafia"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+# Local dev server port. Not wrangler's default 8787, because the CirclesAI bridge listens there.
+[dev]
+port = 8790
+ip = "0.0.0.0" # all interfaces, so LAN / Tailscale players can join (see README)
+
+# Player page (index.html) and admin page (admin.html) are served as static assets.
+# Anything that isn't a file (/api/*, /ws/*) falls through to the Worker.
+[assets]
+directory = "./public"
+
+# One Durable Object instance per game room. It holds the game state and
+# every player's WebSocket, and runs the game loop.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "GameRoom"
+
+# One global instance that keeps finished-game results for the leaderboard (src/stats.js).
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "StatsStore"
+
+# SQLite-backed Durable Objects work on the Workers free plan.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StatsStore"]
+
+[vars]
+# The CirclesAI bridge's OpenAI-compatible API (no trailing slash).
+# Local dev: the bridge on this machine. A deployed Worker can't reach localhost, so before deploying change this
+# to the bridge's public Cloudflare Tunnel URL, e.g. "https://circles.yourdomain.com/v1" (see README).
+AI_BASE_URL = "http://127.0.0.1:8787/v1"
+# How many bot requests may run at the same time. The bridge answers one request at a time, so sending more
+# only makes them queue inside the bridge where we can't time them out.
+AI_MAX_CONCURRENCY = "1"
+# Near AI (second provider, e.g. the GLM bot). Empty = off: its models are hidden and never dealt.
+# Set its OpenAI-compatible base URL here, and NEARAI_API_KEY as a secret (or in .dev.vars).
+NEARAI_BASE_URL = ""
+# How many Near AI requests may run at once. 1 until you know your Near AI plan's limits.
+NEARAI_MAX_CONCURRENCY = "1"
+# Jev (third provider, its own OpenAI-compatible API). Empty = off: the Jev bot is hidden and never dealt.
+# Set its base URL here (usually ending in /v1), and JEV_API_KEY as a secret (or in .dev.vars).
+JEV_BASE_URL = ""
+# How many Jev requests may run at once. 1 until you know its rate limits.
+JEV_MAX_CONCURRENCY = "1"
+# Set to "1" to replace every bot with a random fake player (for testing without spending calls).
+MOCK_AI = "0"
+
+# Secrets (set with `npx wrangler secret put NAME`, never committed):
+#   ADMIN_PASSWORD - password for /admin.html
+#   AI_API_KEY     - optional; only if your bridge (or the tunnel in front of it) checks a Bearer key
+#   NEARAI_API_KEY - key for Near AI (when NEARAI_BASE_URL is set)
+#   JEV_API_KEY    - key for Jev (when JEV_BASE_URL is set)
+# For local dev put them in a .dev.vars file instead (see .dev.vars.example).

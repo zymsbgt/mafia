@@ -1,0 +1,17 @@
+{
+  "name": "ai-mafia",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "dev:mock": "wrangler dev --var MOCK_AI:1",
+    "dev:mock-slow": "wrangler dev --var MOCK_AI:1 --var MOCK_LATENCY_MS:6000",
+    "deploy": "wrangler deploy",
+    "test:sim": "node test/simulate.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0",
+    "ws": "^8.18.0"
+  }
+}

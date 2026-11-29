@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mafia - Host</title>
+<style>
+  /* Host/admin page. Same conventions as the player page: 16px inputs, 44px targets, no alert()/confirm(). */
+  :root { --bg: #101218; --panel: #1a1d27; --panel2: #242838; --text: #e9eaf0; --dim: #9aa0b4; --accent: #7aa2ff; --mafia: #e5534b; --gold: #e3b341; --good: #3fb950; --line: #2d3245; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; padding-bottom: 60px; }
+  h1 { font-size: 24px; margin: 8px 0 16px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .panel { background: var(--panel); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  button { font: inherit; min-height: 44px; border: 0; border-radius: 12px; padding: 0 16px; background: var(--panel2); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); color: #111; font-weight: 600; }
+  button.danger { background: #4a1f1f; color: #ffb3ad; }
+  button.armed { background: var(--mafia); color: #fff; }
+  button.on { outline: 2px solid var(--accent); }
+  button:disabled { opacity: .45; }
+  input[type=password], input[type=number], select { font-size: 16px; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-height: 44px; }
+  input[type=password] { width: 100%; }
+  label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  label.check input { width: 22px; height: 22px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--dim); }
+  .seg button { min-width: 56px; }
+  .dim { color: var(--dim); font-size: 14px; }
+  .err { color: var(--mafia); min-height: 22px; }
+  .hidden { display: none !important; }
+  #bigCode { font-size: 56px; font-weight: 800; letter-spacing: 10px; text-align: center; margin: 4px 0; }
+  #joinUrl { text-align: center; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .mafia { color: var(--mafia); }
+  #log { max-height: 55vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; font-size: 14px; }
+  .e { padding: 4px 0; border-bottom: 1px solid #1f2331; }
+  .e .vis { font-size: 11px; padding: 1px 6px; border-radius: 8px; margin-right: 6px; background: var(--panel2); color: var(--dim); }
+  .e .vis.mafia { background: rgba(229,83,75,.2); color: var(--mafia); }
+  .e .vis.admin { background: rgba(227,179,65,.2); color: var(--gold); }
+  .e.round { color: var(--gold); font-weight: 600; padding-top: 10px; }
+  .e b { color: var(--accent); }
+  .note { font-size: 14px; color: var(--dim); margin: 2px 0; }
+  .note b { color: var(--text); }
+  .deb { padding: 10px 0; border-bottom: 1px solid #1f2331; }
+  .deb .react { margin: 4px 0 6px; font-style: italic; }
+  .deb .g { font-size: 14px; margin: 2px 0; }
+  .stat { font-variant-numeric: tabular-nums; }
+  button.link { background: none; padding: 0 4px; color: var(--accent); text-align: left; }
+  .tag { font-size: 12px; color: var(--dim); }
+  .mention { font-size: 11px; color: var(--dim); margin-left: 3px; }
+  .e.say b, .e.mafia b { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>🕵️ Mafia · Host</h1>
+
+  <section id="login" class="panel">
+    <h2>Host login</h2>
+    <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password">
+    <div class="row"><button class="primary" id="loginBtn">Log in</button></div>
+    <div class="err" id="loginErr"></div>
+  </section>
+
+  <section id="home" class="hidden">
+    <div class="panel">
+      <h2>New room</h2>
+      <div class="row">
+        <label class="field">Seats <select id="seats"><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+        <label class="field">Discussion rounds per day <select id="rounds"><option>1</option><option selected>2</option><option>3</option></select></label>
+        <label class="field">Mafia count <select id="mafiaCount"><option value="auto" selected>Auto (1 at 6-7, 2 at 8-9, 3 at 10)</option><option>1</option><option>2</option><option>3</option></select></label>
+      </div>
+      <div class="row">
+        <label class="field">Seconds to speak <input type="number" id="speakSec" value="75" min="5" max="300"></label>
+        <label class="field">Seconds to vote (at least; more if the bots need it) <input type="number" id="voteSec" value="60" min="5" max="300"></label>
+        <label class="field">Seconds for night choices <input type="number" id="actSec" value="90" min="5" max="300"></label>
+        <label class="field">Max model calls per game <input type="number" id="maxCalls" value="250" min="10" max="2000" step="10"></label>
+      </div>
+      <div class="dim">Humans join with the room code. When you press Start, empty seats are filled with bots that play as if they were people. Only you can see who is a bot.</div>
+      <label class="check"><input type="checkbox" id="humansTown"> Only bots can be Mafia</label>
+      <div class="field" style="margin-top:8px">Allow mafia humans to partner with: <span class="dim">(none ticked: the Mafia are all humans or all bots; each human's chance of being Mafia stays Mafia ÷ players either way)</span></div>
+      <div class="grid" id="partnerList"></div>
+      <label class="check"><input type="checkbox" id="pronouns" checked> Let players choose pronouns (bots get random ones)</label>
+      <label class="check"><input type="checkbox" id="vigilante"> Add a Vigilante at 8+ players (town, one shot per game, from Night 2)</label>
+      <label class="check"><input type="checkbox" id="debugPause"> Debug: pause the game when 3 bot requests in a row fail</label>
+      <div class="field" style="margin-top:8px">Bot models (every ticked company gets a bot before any company gets a second; random model within a company)</div>
+      <div class="grid" id="modelList"></div>
+      <div class="row"><button class="primary" id="createBtn">Create room</button></div>
+      <div class="err" id="createErr"></div>
+    </div>
+    <div class="panel">
+      <h2>Leaderboard</h2>
+      <div id="lbSummary" class="dim">Loading…</div>
+      <div style="overflow-x:auto"><table id="lbTbl"></table></div>
+      <div class="dim" style="margin-top:6px">All finished games with real bots (mock games don't count). A bot wins when its team wins. "Town votes on Mafia" = share of its non-skip votes as town that hit an actual Mafia member. Tap a model to read everything it has said.</div>
+    </div>
+    <div class="panel">
+      <h2>Game archive</h2>
+      <div id="archive" class="dim">Loading…</div>
+    </div>
+    <div class="panel">
+      <h2>Recent rooms</h2>
+      <div id="recent" class="dim">None yet.</div>
+    </div>
+  </section>
+
+  <section id="room" class="hidden">
+    <div class="row"><button id="backBtn">← Rooms</button></div>
+    <div class="panel">
+      <div class="dim" style="text-align:center">Room code</div>
+      <div id="bigCode"></div>
+      <div id="joinUrl" class="dim"></div>
+      <div class="row" style="justify-content:center"><button id="copyBtn">Copy join link</button></div>
+    </div>
+    <div class="panel">
+      <div class="row"><b id="phase"></b><span class="dim" id="stats"></span></div>
+      <div class="row">
+        <button class="primary" id="startBtn">Start game</button>
+        <button class="hidden" id="botsOnlyBtn">Start with bots only</button>
+        <button id="spoilBtn">Show spoilers</button>
+        <button id="skipBtn">Skip waiting humans</button>
+        <button class="hidden" id="pauseBtn">Pause</button>
+        <button class="danger" id="endBtn">End game</button>
+      </div>
+      <div class="row hidden" id="roundRow">
+        <label class="field">Seats next round <select id="nextSeats"></select></label>
+        <button class="primary" id="newRoundBtn">New round with same players</button>
+      </div>
+      <div class="dim" id="hint"></div>
+    </div>
+    <div class="panel"><h2>Players</h2><table id="playersTbl"></table></div>
+    <div class="panel hidden" id="debriefPanel">
+      <h2>Bot debrief</h2>
+      <div class="dim">Asked privately after the game: each bot's reaction to the reveal, and who it thinks was human or a bot. Players never see this.</div>
+      <div id="debrief"></div>
+    </div>
+    <div class="panel hidden" id="timingPanel">
+      <h2>Bot timing (this room, all rounds)</h2>
+      <div style="overflow-x:auto"><table id="timingTbl"></table></div>
+      <div class="dim">Time the bridge took per call. Late = answered after the turn ended (ignored). Skipped = never sent because the turn ran out while waiting in the queue.</div>
+      <h2 style="margin-top:14px">Night lengths</h2>
+      <div style="overflow-x:auto"><table id="nightTbl"></table></div>
+    </div>
+    <div class="panel"><h2>Game log</h2><div id="log"></div></div>
+    <div class="panel" id="notesPanel"><h2>Bot notes</h2><div id="notes"></div></div>
+  </section>
+  <section id="archiveView" class="hidden">
+    <div class="row"><button id="avBack">← Home</button></div>
+    <div class="panel" id="avHead"></div>
+    <div class="panel" id="avPlayersPanel"><h2>Players</h2><table id="avPlayers"></table></div>
+    <div class="panel hidden" id="avDebriefPanel"><h2>Bot debrief</h2><div id="avDebrief"></div></div>
+    <div class="panel">
+      <h2 id="avLogTitle">Transcript</h2>
+      <label class="check" id="avToggle"><input type="checkbox" id="avShowModels" checked> Show models and roles next to names (also names mentioned in chat)</label>
+      <div id="avLog"></div>
+    </div>
+    <div class="panel hidden" id="avNotesPanel"><h2>Bot notes</h2><div class="dim">What each bot wrote privately to itself on each turn. Players never see this.</div><div id="avNotes"></div></div>
+  </section>
+</main>
+
+<script>
+// Host page.
+// Intended behavior:
+// - Log in with ADMIN_PASSWORD (kept in sessionStorage for this tab only).
+// - Create rooms; recent room codes are remembered in localStorage.
+// - A room has 6-10 seats. Start works once a human has joined; empty seats are then filled with bots. While no
+//   human has joined, "Start with bots only" (two taps) starts a game where every seat is a bot, for data runs.
+// - "Let players choose pronouns" is a room setting (on by default). So is "Add a Vigilante at 8+ players" (off).
+// - Debug pause (room setting, off): when 3 bot requests in a row fail, the game pauses itself (room.js). The room
+//   view then shows why, and Resume continues. Pause / Resume also works by hand any time a game runs. The tab
+//   title shows "⏸️ Paused" while paused.
+// - The home screen shows the leaderboard across all finished real-bot games (GET /api/leaderboard) and the game
+//   archive: every finished real-bot game with its full transcript (names tagged with model and role, Mafia chat,
+//   private results). Tapping a model (leaderboard or a game's player list) lists everything it has said.
+// - After a game, the room view shows the bot debrief (behind Show spoilers, since it says who was a bot) as answers come in: each bot's reaction to the reveal and its
+//   human-or-bot guess for every other player, marked right or wrong. Archived games show it too, plus each bot's
+//   private notes from that round (games archived before notes were kept say so instead).
+// - A per-model timing table (bridge time per call, errors, late, skipped) and a night-length table (Mafia chat,
+//   night actions, total) show with spoilers or after a game.
+// - After a game, "New round with same players" keeps everyone (names, bot models, chat history) and deals new
+//   roles; the seat picker next to it can add seats, which get new bots at Start.
+// - The room view connects as admin and receives the full game. Spoilers (roles, who is a bot, models,
+//   Mafia chat, private results, bot notes) are hidden until "Show spoilers" is pressed, so this screen can be
+//   shown to an audience. Players can never see who is a bot; there is no way to reveal it to them.
+//   With spoilers on, each chat line in the live log has the speaker's model (or human / agent label) and role
+//   next to their name, like the archive's transcript, and every other player named in the message gets their
+//   model in brackets after the name (withMentions). The archive does the same while its tags toggle is on.
+//   From round 2 on, each bot note is labelled with the round it was written in ("R1 Night 1 investigate").
+const $ = (id) => document.getElementById(id);
+const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} } };
+const ls = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ROLE = { mafia: '🔪 Mafia', doctor: '🩺 Doctor', sheriff: '⭐ Sheriff', vigilante: '🔫 Vigilante', villager: '🏠 Villager' };
+
+let pw = ss.get('aimafia-pw') || '';
+let ws = null, view = null, spoilers = false, roomCode = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${pw}`, 'Content-Type': 'application/json' } });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+async function login() {
+  $('loginErr').textContent = '';
+  try {
+    const models = await api('/api/models');
+    ss.set('aimafia-pw', pw);
+    $('login').classList.add('hidden');
+    buildHome(models);
+    const hash = location.hash.slice(1);
+    if (/^[A-Z]{4}$/.test(hash)) openRoom(hash); else $('home').classList.remove('hidden');
+  } catch (e) { $('loginErr').textContent = e.message; }
+}
+$('loginBtn').onclick = () => { pw = $('pw').value; login(); };
+$('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
+
+function buildHome(models) {
+  // Sometimes-guests show their chance; non-CirclesAI models show their provider.
+  $('modelList').innerHTML = models.map((m) => `<label class="check"><input type="checkbox" value="${esc(m.key)}" ${m.enabledByDefault ? 'checked' : ''}> ${esc(m.label)}${m.chance != null ? ` <span class="dim">(${Math.round(m.chance * 100)}% chance, max 1)</span>` : ''}${m.provider && m.provider !== 'CirclesAI' ? ` <span class="dim">· ${esc(m.provider)}</span>` : ''}</label>`).join('');
+  // Mafia partner models: none ticked by default.
+  $('partnerList').innerHTML = models.map((m) => `<label class="check"><input type="checkbox" value="${esc(m.key)}"> ${esc(m.label)}</label>`).join('');
+  renderRecent();
+  renderLeaderboard();
+  renderArchive();
+}
+
+async function renderLeaderboard() {
+  try {
+    const lb = await api('/api/leaderboard');
+    const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-');
+    const wl = (w, g) => (g ? `${w}/${g}` : '-');
+    $('lbSummary').textContent = lb.games ? `${lb.games} game${lb.games === 1 ? '' : 's'}: Town won ${lb.townWins}, Mafia won ${lb.mafiaWins}.` : 'No finished real-bot games yet.';
+    $('lbTbl').innerHTML = lb.rows.length ? '<tr class="dim"><td>Player</td><td>Wins</td><td>Win rate</td><td>As Mafia</td><td>As town</td><td>Town votes on Mafia</td><td>Survived</td></tr>'
+      + lb.rows.map((r) => `<tr${r.key === 'humans' ? ' style="color:var(--gold)"' : ''}><td>${r.key === 'humans' || r.key.startsWith('agent:') ? esc(r.label) : `<button class="link" data-model="${esc(r.key)}">${esc(r.label)}</button>`}</td><td>${wl(r.wins, r.games)}</td><td class="stat">${pct(r.wins, r.games)}</td><td>${wl(r.mafiaWins, r.mafiaGames)}</td><td>${wl(r.townWins, r.townGames)}</td><td class="stat">${r.townVotes ? `${pct(r.townVotesOnMafia, r.townVotes)} (${r.townVotesOnMafia}/${r.townVotes})` : '-'}</td><td class="stat">${pct(r.survived, r.games)}</td></tr>`).join('') : '';
+    $('lbTbl').querySelectorAll('button[data-model]').forEach((b) => { b.onclick = () => openModel(b.dataset.model); });
+  } catch (e) { $('lbSummary').textContent = `Couldn't load the leaderboard: ${e.message}`; }
+}
+
+// ---------- game archive (host-only) ----------
+const roleName = (r) => ({ mafia: 'Mafia', doctor: 'Doctor', sheriff: 'Sheriff', vigilante: 'Vigilante', villager: 'Villager' })[r] || '?';
+const PRON = { he: 'he/him', she: 'she/her', they: 'they/them' }; // archive stores the short key
+const who = (p) => (p.kind === 'ai' ? p.model : p.agent || 'human');
+const when = (t) => new Date(t).toLocaleString();
+// A chat message (HTML-escaped) with the model (or human / agent label) after every other player's name in it, in any
+// case ("kai", "Kai's"). Host page only: the live log with spoilers on, and the archive with its tags toggle on.
+function withMentions(text, players, speakerId) {
+  const others = players.filter((p) => p.name && p.id !== speakerId);
+  if (!others.length) return esc(text);
+  const byName = new Map(others.map((p) => [p.name.toLowerCase(), p]));
+  const re = new RegExp(`\\b(${others.map((p) => p.name).join('|')})\\b`, 'gi');
+  return esc(text).replace(re, (m) => `${m}<span class="mention">(${esc(who(byName.get(m.toLowerCase())))})</span>`);
+}
+
+// Bot debrief (live room view and archive): reaction + human/bot guesses, each marked right or wrong.
+// An AI agent in a human seat counts as a bot here (it is an AI).
+function debriefHtml(d, players) {
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const truth = (p) => (p.kind === 'ai' || p.agent ? 'bot' : 'human');
+  const really = (p) => (p.kind === 'ai' ? `bot, ${esc(p.model)}` : p.agent ? `AI agent, ${esc(p.agent)}` : 'human');
+  return Object.entries(d).map(([id, r]) => {
+    const p = byId.get(id) || {};
+    const head = `<b>${esc(p.name || '?')}</b> <span class="dim">${esc(p.model || '')} · ${ROLE[p.role] || ''}</span>`;
+    if (r.status === 'waiting') return `<div class="deb">${head}<div class="dim">Waiting for its answer…</div></div>`;
+    if (r.status === 'failed') return `<div class="deb">${head}<div class="dim">No answer (the model failed or ran out of time).</div></div>`;
+    const gs = r.guesses.filter((x) => byId.has(x.id));
+    const right = gs.filter((x) => truth(byId.get(x.id)) === x.guess).length;
+    return `<div class="deb">${head}${r.reaction ? `<div class="react">“${esc(r.reaction)}”</div>` : r.firstNight ? '<div class="dim">Killed on Night 1, so only asked for guesses.</div>' : ''}
+      <div class="dim">Human or bot: ${right} of ${gs.length} right</div>
+      ${gs.map((x) => { const t = byId.get(x.id); return `<div class="g">${truth(t) === x.guess ? '✅' : '❌'} <b>${esc(t.name)}</b>: said ${x.guess === 'bot' ? '🤖 bot' : '👤 human'} <span class="dim">(really ${really(t)})${x.why ? ` · ${esc(x.why)}` : ''}</span></div>`; }).join('')}</div>`;
+  }).join('');
+}
+
+async function renderArchive() {
+  try {
+    const games = await api('/api/games');
+    $('archive').innerHTML = games.length ? games.map((g) => `<div class="row"><button data-game="${esc(g.id)}">📖 ${esc(g.code)}${g.round > 1 ? ` R${g.round}` : ''}</button>
+      <span class="dim">${when(g.endedAt)} · ${g.winner === 'town' ? 'Town' : 'Mafia'} won · ${g.seats} players · Mafia: ${esc(g.players.filter((p) => p.role === 'mafia').map((p) => `${p.name} (${who(p)})`).join(', ') || '?')}</span></div>`).join('')
+      : 'No archived games yet. Finished real-bot games appear here.';
+    $('archive').querySelectorAll('button[data-game]').forEach((b) => { b.onclick = () => openGame(b.dataset.game); });
+  } catch (e) { $('archive').textContent = `Couldn't load the archive: ${e.message}`; }
+}
+
+function showArchiveView() {
+  $('home').classList.add('hidden'); $('room').classList.add('hidden'); $('archiveView').classList.remove('hidden');
+  window.scrollTo(0, 0);
+}
+$('avBack').onclick = () => { $('archiveView').classList.add('hidden'); $('home').classList.remove('hidden'); };
+
+let avGame = null;
+async function openGame(id) {
+  showArchiveView();
+  $('avHead').textContent = 'Loading…'; $('avLog').innerHTML = ''; $('avPlayers').innerHTML = '';
+  try { avGame = await api(`/api/games/${encodeURIComponent(id)}`); } catch (e) { $('avHead').textContent = `Couldn't load that game: ${e.message}`; return; }
+  const g = avGame;
+  $('avPlayersPanel').classList.remove('hidden'); $('avToggle').classList.remove('hidden');
+  $('avLogTitle').textContent = 'Transcript';
+  $('avHead').innerHTML = `<h2>Room ${esc(g.code)}${g.round > 1 ? ` · round ${g.round}` : ''}</h2><div class="dim">${when(g.endedAt)} · ${g.winner === 'town' ? '🎉 Town won' : '🔪 Mafia won'} · ${g.players.length} players</div>`;
+  $('avPlayers').innerHTML = g.players.map((p) => `<tr><td>${p.alive ? '' : '💀 '}${esc(p.name)}${p.pronouns ? ` <span class="tag">${esc(PRON[p.pronouns] || p.pronouns)}</span>` : ''}</td>
+    <td>${p.kind === 'ai' ? `🤖 <button class="link" data-model="${esc(p.modelKey)}">${esc(p.model)}</button>` : `👤 ${esc(p.agent || 'human')}`}</td>
+    <td class="${p.role === 'mafia' ? 'mafia' : ''}">${ROLE[p.role] || ''}</td></tr>`).join('');
+  $('avPlayers').querySelectorAll('button[data-model]').forEach((b) => { b.onclick = () => openModel(b.dataset.model); });
+  $('avDebriefPanel').classList.toggle('hidden', !g.debrief);
+  if (g.debrief) $('avDebrief').innerHTML = debriefHtml(g.debrief, g.players);
+  // Bot notes: archived games only have them from when the archive started keeping them (a notes list per bot).
+  const bots = g.players.filter((p) => p.kind === 'ai');
+  $('avNotesPanel').classList.toggle('hidden', !bots.length);
+  $('avNotes').innerHTML = bots.some((p) => Array.isArray(p.notes))
+    ? bots.map((p) => `<div style="margin:12px 0"><b>${esc(p.name)}</b> <span class="dim">${esc(p.model)} · ${ROLE[p.role] || ''}</span>${(p.notes || []).map((x) => `<div class="note"><b>${esc(x.when)}:</b> ${esc(x.text)}</div>`).join('') || '<div class="note">(none)</div>'}</div>`).join('')
+    : '<div class="dim" style="margin-top:8px">Not saved for this game: it was archived before bot notes were kept.</div>';
+  renderGameLog();
+}
+$('avShowModels').onchange = () => avGame && renderGameLog();
+
+function renderGameLog() {
+  const g = avGame, show = $('avShowModels').checked;
+  const byId = new Map(g.players.map((p) => [p.id, p]));
+  const tagFor = (p) => (show && p ? ` <span class="tag">${esc(who(p))} · ${roleName(p.role)}</span>` : '');
+  $('avLog').innerHTML = g.log.map((e) => {
+    const p = byId.get(e.from);
+    const vis = e.vis === 'all' ? '' : e.vis === 'mafia' ? '<span class="vis mafia">mafia</span>' : `<span class="vis">only ${esc(byId.get(e.vis)?.name || '?')}</span>`;
+    const head = e.kind === 'round' ? '' : `<span class="tag">${e.phase === 'night' ? 'Night' : 'Day'} ${e.day}</span> `;
+    const body = (e.kind === 'say' || e.kind === 'mafia') ? `<b>${esc(p?.name || '?')}</b>${tagFor(p)}: ${show ? withMentions(e.text, g.players, e.from) : esc(e.text)}` : esc(e.text);
+    return `<div class="e ${e.kind}">${head}${vis}${body}</div>`;
+  }).join('');
+}
+
+async function openModel(key) {
+  showArchiveView();
+  avGame = null;
+  $('avPlayersPanel').classList.add('hidden'); $('avToggle').classList.add('hidden'); $('avDebriefPanel').classList.add('hidden'); $('avNotesPanel').classList.add('hidden');
+  $('avHead').textContent = 'Loading…'; $('avLog').innerHTML = '';
+  let r;
+  try { r = await api(`/api/models/${encodeURIComponent(key)}/messages`); } catch (e) { $('avHead').textContent = `Couldn't load messages: ${e.message}`; return; }
+  $('avHead').innerHTML = `<h2>${esc(r.model)}</h2><div class="dim">${r.messages.length} message${r.messages.length === 1 ? '' : 's'} across archived games, newest game first. Tap a room to open that game.</div>`;
+  $('avLogTitle').textContent = 'Everything it said';
+  $('avLog').innerHTML = r.messages.map((m) => `<div class="e ${m.kind}"><button class="link" data-game="${esc(m.gameId)}">${esc(m.code)}${m.round > 1 ? ` R${m.round}` : ''}</button>
+    <span class="tag">${m.phase === 'night' ? 'Night' : 'Day'} ${m.day} · as ${esc(m.name)}, ${roleName(m.role)}${m.kind === 'mafia' ? ' · Mafia chat' : ''}</span><br>${esc(m.text)}</div>`).join('') || '<div class="dim">Nothing archived for this model yet.</div>';
+  $('avLog').querySelectorAll('button[data-game]').forEach((b) => { b.onclick = () => openGame(b.dataset.game); });
+}
+
+$('createBtn').onclick = async () => {
+  $('createErr').textContent = '';
+  const models = [...$('modelList').querySelectorAll('input:checked')].map((i) => i.value);
+  const mafiaPartners = [...$('partnerList').querySelectorAll('input:checked')].map((i) => i.value);
+  if (!models.length) { $('createErr').textContent = 'Pick at least one model.'; return; }
+  try {
+    const { code } = await api('/api/rooms', { method: 'POST', body: JSON.stringify({
+      seats: +$('seats').value, models,
+      discussionRounds: +$('rounds').value, speakSec: +$('speakSec').value, voteSec: +$('voteSec').value, actSec: +$('actSec').value,
+      maxCalls: +$('maxCalls').value, humansAlwaysTown: $('humansTown').checked, mafiaCount: $('mafiaCount').value, mafiaPartners, pronouns: $('pronouns').checked, vigilante: $('vigilante').checked, debugPause: $('debugPause').checked,
+    }) });
+    const recent = ls.get('aimafia-rooms', []).filter((r) => r.code !== code);
+    recent.unshift({ code, at: Date.now(), desc: `${$('seats').value} seats` });
+    ls.set('aimafia-rooms', recent.slice(0, 15));
+    openRoom(code);
+  } catch (e) { $('createErr').textContent = e.message; }
+};
+
+function renderRecent() {
+  const recent = ls.get('aimafia-rooms', []);
+  $('recent').innerHTML = recent.length ? recent.map((r) => `<div class="row"><button data-code="${esc(r.code)}">${esc(r.code)}</button><span class="dim">${esc(r.desc)} · ${new Date(r.at).toLocaleString()}</span></div>`).join('') : 'None yet.';
+  $('recent').querySelectorAll('button').forEach((b) => { b.onclick = () => openRoom(b.dataset.code); });
+}
+
+function openRoom(code) {
+  roomCode = code;
+  location.hash = code;
+  $('home').classList.add('hidden'); $('room').classList.remove('hidden');
+  $('bigCode').textContent = code;
+  const url = `${location.origin}/?room=${code}`;
+  $('joinUrl').textContent = url;
+  $('copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(url); $('copyBtn').textContent = 'Copied!'; } catch { $('copyBtn').textContent = 'Copy failed - select the link above'; } setTimeout(() => { $('copyBtn').textContent = 'Copy join link'; }, 2000); };
+  connect();
+}
+
+$('backBtn').onclick = () => {
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  roomCode = null; history.replaceState(null, '', location.pathname);
+  $('room').classList.add('hidden'); $('home').classList.remove('hidden'); renderRecent(); renderLeaderboard(); renderArchive();
+};
+
+function connect() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws/${roomCode}`);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'admin', key: pw }));
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'state') { view = msg.view; render(); }
+    if (msg.type === 'error') $('hint').textContent = msg.message;
+  };
+  ws.onclose = () => { $('hint').textContent = 'Disconnected. Reconnecting…'; setTimeout(() => { if (roomCode) connect(); }, 1500); };
+}
+const send = (obj) => ws && ws.readyState === 1 && ws.send(JSON.stringify(obj));
+
+// Two-tap buttons: first tap arms (turns red), second tap within 4s fires.
+function twoTap(btn, label, armedLabel, fire) {
+  let timer = null;
+  btn.textContent = label; btn.classList.remove('armed');
+  btn.onclick = () => {
+    if (btn.classList.contains('armed')) { clearTimeout(timer); btn.classList.remove('armed'); btn.textContent = label; fire(); return; }
+    btn.classList.add('armed'); btn.textContent = armedLabel;
+    timer = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 4000);
+  };
+}
+
+$('startBtn').onclick = () => send({ type: 'start' });
+$('pauseBtn').onclick = () => send({ type: view?.admin?.pause ? 'resume' : 'pause' });
+twoTap($('botsOnlyBtn'), 'Start with bots only', 'Tap again: every seat a bot', () => send({ type: 'start', botsOnly: true }));
+$('skipBtn').onclick = () => send({ type: 'skip' });
+$('spoilBtn').onclick = () => { spoilers = !spoilers; render(); };
+twoTap($('endBtn'), 'End game', 'Tap again to end', () => send({ type: 'end' }));
+$('newRoundBtn').onclick = () => send({ type: 'newRound', seats: +$('nextSeats').value });
+
+function render() {
+  const v = view, a = v.admin;
+  const phase = v.phase === 'lobby' ? 'Lobby' : v.phase === 'over' ? `Game over · ${v.winner === 'town' ? 'Town won' : v.winner === 'mafia' ? 'Mafia won' : 'ended'}` : `${v.phase === 'night' ? 'Night' : v.phase === 'vote' ? 'Vote' : v.phase === 'tiebreak' ? 'Tiebreak' : v.phase === 'revote' ? 'Final vote' : 'Day'} ${v.day}`;
+  $('phase').textContent = phase + (v.interrupted ? ' · ⚠️ interrupted (server restarted) - end this game' : '')
+    + (a.pause ? ` · ⏸️ ${a.pause.shown ? 'paused' : 'pausing at the next turn'}: ${a.pause.reason}` : '');
+  // Pause / Resume while a game runs; the tab title shows when it's paused.
+  $('pauseBtn').classList.toggle('hidden', ['lobby', 'over'].includes(v.phase));
+  $('pauseBtn').textContent = a.pause ? 'Resume' : 'Pause';
+  $('pauseBtn').classList.toggle('primary', !!a.pause);
+  document.title = a.pause ? `⏸️ Paused · Room ${v.code}` : 'Mafia - Host';
+  $('stats').textContent = `${a.aiCalls} of ${a.maxCalls} model calls · ${a.aiErrors} errors${a.mock ? ' · MOCK bots' : ''}${a.callCapHit ? ' · call cap reached' : ''}`;
+  $('startBtn').classList.toggle('hidden', v.phase !== 'lobby');
+  // Bots-only start: only while nobody human has joined (otherwise the normal Start does the same, with them in).
+  $('botsOnlyBtn').classList.toggle('hidden', v.phase !== 'lobby' || a.humansJoined > 0 || a.filling);
+  const empty = v.settings.seats - v.lobby.joined;
+  $('startBtn').disabled = a.filling || a.humansJoined < 1;
+  $('startBtn').textContent = a.filling ? 'Bots joining…' : empty > 0 ? `Start game (${empty} bot${empty > 1 ? 's' : ''} fill in)` : 'Start game';
+  $('hint').textContent = v.phase === 'lobby'
+    ? `${a.humansJoined} human${a.humansJoined === 1 ? '' : 's'} joined · ${v.settings.seats} seats${a.humansJoined < 1 ? ' · waiting for at least one human' : ''}`
+    : Object.keys(a.pending).length ? `Waiting on: ${Object.entries(a.pending).map(([n, k]) => `${n} (${k})`).join(', ')}` : '';
+  // New round: only after a game; seats can grow, never below who's still here.
+  $('roundRow').classList.toggle('hidden', v.phase !== 'over');
+  if (v.phase === 'over' && document.activeElement !== $('nextSeats')) {
+    const min = Math.max(6, v.players.filter((p) => p.kind === 'ai' || p.connected).length);
+    const want = Math.max(min, +$('nextSeats').value || v.settings.seats);
+    $('nextSeats').innerHTML = [6, 7, 8, 9, 10].filter((n) => n >= min).map((n) => `<option ${n === want ? 'selected' : ''}>${n}</option>`).join('');
+  }
+  $('spoilBtn').textContent = spoilers ? 'Hide spoilers' : 'Show spoilers';
+  $('spoilBtn').classList.toggle('on', spoilers);
+
+  // players
+  const showSecrets = spoilers || v.phase === 'over';
+  $('playersTbl').innerHTML = v.players.map((p) => {
+    // Who's human is a spoiler too (the audience might be watching this screen).
+    // In a later round's lobby the kept players have names, so who's a bot is a spoiler there too.
+    const known = spoilers || (v.phase === 'lobby' && !p.name);
+    const kind = !known ? '🎭' : p.kind === 'human' ? `👤 human${p.agent ? ` · ${esc(p.agent)}` : ''} ${p.connected ? '🟢' : '⚪️'}` : (spoilers ? `🤖 ${esc(p.model)}` : '🤖 bot');
+    const role = p.role && (showSecrets || !p.alive) ? `<span class="${p.role === 'mafia' ? 'mafia' : ''}">${ROLE[p.role]}</span>` : '';
+    return `<tr><td>${p.alive ? '' : '💀 '}${esc(p.name)}${p.pronouns ? ` <span class="dim">${esc(p.pronouns)}</span>` : ''}</td><td>${kind}</td><td>${role}</td></tr>`;
+  }).join('');
+
+  // bot debrief: only exists after a game. It says who was a bot, so like the player list it needs spoilers on.
+  $('debriefPanel').classList.toggle('hidden', !(v.phase === 'over' && a.debrief));
+  if (v.phase === 'over' && a.debrief) {
+    $('debrief').innerHTML = spoilers ? debriefHtml(a.debrief, v.players)
+      : `<div class="dim" style="margin-top:8px">Hidden because it shows who was a bot. Tap Show spoilers to read it (${Object.values(a.debrief).filter((d) => d.status !== 'waiting').length} of ${Object.keys(a.debrief).length} bots have answered).</div>`;
+  }
+
+  // timing: names models, so it's a spoiler while a game runs
+  const tm = a.timing || [];
+  $('timingPanel').classList.toggle('hidden', !tm.length || !(spoilers || v.phase === 'over'));
+  if (tm.length) {
+    const sec = (ms) => (ms == null ? '-' : `${(ms / 1000).toFixed(1)}s`);
+    $('timingTbl').innerHTML = '<tr class="dim"><td>Model</td><td>Replies</td><td>Median</td><td>p90</td><td>Slowest</td><td>Errors</td><td>Late</td><td>Skipped</td></tr>'
+      + tm.map((t) => `<tr><td>${esc(t.model)}</td><td>${t.ok}/${t.calls}</td><td class="stat">${sec(t.median)}</td><td class="stat">${sec(t.p90)}</td><td class="stat">${sec(t.max)}</td><td>${t.errors || ''}</td><td>${t.late || ''}</td><td>${t.skipped || ''}</td></tr>`).join('');
+    const ns = a.nightStats || [];
+    $('nightTbl').innerHTML = ns.length ? '<tr class="dim"><td>Night</td><td>Mafia chat</td><td>Night actions</td><td>All done at</td><td>Night length</td></tr>'
+      + ns.map((n) => `<tr><td>${n.round > 1 ? `R${n.round} ` : ''}Night ${n.night}</td><td class="stat">${sec(n.chatMs)}</td><td class="stat">${sec(n.actionsMs)}</td><td class="stat">${sec(n.workMs ?? n.totalMs)}</td><td class="stat">${sec(n.totalMs)}</td></tr>`).join('') : '<tr><td class="dim">No nights yet.</td></tr>';
+  }
+
+  // log
+  const box = $('log');
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const name = (id, fallback) => (v.players.find((p) => p.id === id) || {}).name || fallback || '?';
+  // With spoilers on, each speaker's model (or human / agent label) and role, like the archive's transcript tags.
+  const tagFor = (id) => {
+    const p = spoilers && v.players.find((x) => x.id === id);
+    return p ? ` <span class="tag">${esc(who(p))}${p.role ? ` · ${roleName(p.role)}` : ''}</span>` : '';
+  };
+  box.innerHTML = v.log.filter((e) => spoilers || e.vis === 'all').map((e) => {
+    const visTag = e.vis === 'all' ? '' : e.vis === 'mafia' ? '<span class="vis mafia">mafia</span>' : e.vis === 'admin' ? '<span class="vis admin">host</span>' : `<span class="vis">only ${esc(name(e.vis))}</span>`;
+    const body = (e.kind === 'say' || e.kind === 'mafia') ? `<b>${esc(name(e.from, e.name))}</b>${tagFor(e.from)}<b>:</b> ${spoilers ? withMentions(e.text, v.players, e.from) : esc(e.text)}` : esc(e.text);
+    return `<div class="e ${e.kind === 'round' ? 'round' : ''}">${visTag}${body}</div>`;
+  }).join('') || '<div class="dim">Nothing yet.</div>';
+  if (nearBottom) box.scrollTop = box.scrollHeight;
+
+  // notes
+  $('notesPanel').classList.toggle('hidden', !spoilers);
+  if (spoilers && v.notes) {
+    $('notes').innerHTML = v.notes.map((n) => {
+      const p = v.players.find((x) => x.id === n.playerId) || {};
+      return `<div style="margin-bottom:12px"><b>${esc(n.name)}</b> <span class="dim">${esc(p.model)} · ${ROLE[p.role] || ''}</span>${n.notes.map((x) => `<div class="note"><b>${(v.admin.round || 1) > 1 && x.round ? `R${x.round} ` : ''}${esc(x.when)}:</b> ${esc(x.text)}</div>`).join('') || '<div class="note">(none)</div>'}</div>`;
+    }).join('');
+  }
+}
+
+if (pw) login(); // remembered for this tab
+</script>
+</body>
+</html>
